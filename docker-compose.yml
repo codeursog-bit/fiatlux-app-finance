@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: motoparc-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-motoparc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-motoparc_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-motoparc}
+    volumes:
+      - motoparc_pgdata:/var/lib/postgresql/data
+      - ./backups:/backups
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-motoparc} -d ${POSTGRES_DB:-motoparc}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  motoparc:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: motoparc-app
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-motoparc}:${POSTGRES_PASSWORD:-motoparc_secret}@postgres:5432/${POSTGRES_DB:-motoparc}?schema=public
+    ports:
+      - "3000:3000"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: motoparc-caddy
+    profiles: ["https"]
+    restart: always
+    depends_on:
+      - motoparc
+    environment:
+      APP_UPSTREAM: motoparc:3000
+      CADDY_DOMAIN: ${CADDY_DOMAIN:-:443}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+      - motoparc_caddy_data:/data
+      - motoparc_caddy_config:/config
+
+volumes:
+  motoparc_pgdata:
+  motoparc_caddy_data:
+  motoparc_caddy_config:

@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Moto {
+  id         String    @id
+  plaque     String
+  marque     String
+  modele     String
+  dateAchat  String
+  prixAchat  Int
+  statut     String
+  prixVente  Int?
+  photo      String?
+  notes      String?
+  createdAt  DateTime
+  updatedAt  DateTime
+  deletedAt  DateTime?
+  syncStatus String    @default("synced")
+
+  @@index([plaque])
+  @@index([updatedAt])
+  @@index([deletedAt])
+}
+
+model Chauffeur {
+  id                  String    @id
+  nom                 String
+  telephone           String
+  pieceIdentite       String?
+  versementJournalier Int
+  actif               Boolean   @default(true)
+  createdAt           DateTime
+  updatedAt           DateTime
+  deletedAt           DateTime?
+  syncStatus          String    @default("synced")
+
+  @@index([updatedAt])
+  @@index([deletedAt])
+}
+
+model Affectation {
+  id          String    @id
+  chauffeurId String
+  motoId      String
+  dateDebut   String
+  dateFin     String?
+  createdAt   DateTime
+  updatedAt   DateTime
+  deletedAt   DateTime?
+  syncStatus  String    @default("synced")
+
+  @@index([chauffeurId])
+  @@index([motoId])
+  @@index([updatedAt])
+}
+
+model Recette {
+  id             String    @id
+  motoId         String
+  chauffeurId    String
+  date           String
+  montantVerse   Int
+  montantAttendu Int
+  note           String?
+  createdAt      DateTime
+  updatedAt      DateTime
+  deletedAt      DateTime?
+  syncStatus     String    @default("synced")
+
+  @@index([motoId])
+  @@index([chauffeurId])
+  @@index([date])
+  @@index([updatedAt])
+}
+
+model Depense {
+  id         String    @id
+  motoId     String
+  panneId    String?
+  categorie  String
+  montant    Int
+  date       String
+  note       String?
+  createdAt  DateTime
+  updatedAt  DateTime
+  deletedAt  DateTime?
+  syncStatus String    @default("synced")
+
+  @@index([motoId])
+  @@index([panneId])
+  @@index([date])
+  @@index([updatedAt])
+}
+
+model Panne {
+  id          String    @id
+  motoId      String
+  dateDebut   String
+  dateFin     String?
+  description String
+  coutEstime  Int
+  coutReel    Int?
+  statut      String
+  createdAt   DateTime
+  updatedAt   DateTime
+  deletedAt   DateTime?
+  syncStatus  String    @default("synced")
+
+  @@index([motoId])
+  @@index([statut])
+  @@index([updatedAt])
+}
+
+model Change {
+  seq       Int      @id @default(autoincrement())
+  table     String
+  recordId  String
+  origin    String
+  createdAt DateTime @default(now())
+
+  @@index([table, recordId])
+  @@index([origin])
+}
+
+model ServerInfo {
+  id         Int      @id @default(1)
+  instanceId String
+  nodeId     String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model SyncPeer {
+  id             String    @id
+  peerUrl        String
+  peerInstanceId String?
+  lastPushedSeq  Int       @default(0)
+  lastPulledSeq  Int       @default(0)
+  lastSyncAt     DateTime?
+  lastError      String?
+  updatedAt      DateTime  @updatedAt
+}

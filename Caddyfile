@@ -1,0 +1,11 @@
+# HTTPS devant l'application (nécessaire pour installer la PWA sur téléphone).
+# Démarrage : docker compose --profile https up -d
+#
+# Réseau local : placez cert.pem et key.pem (générés avec mkcert) dans ./certs
+# Serveur public (VPS) : supprimez la ligne « tls » et mettez votre domaine dans CADDY_DOMAIN,
+#                        Caddy obtient alors un certificat Let's Encrypt automatiquement.
+{$CADDY_DOMAIN::443} {
+	tls /certs/cert.pem /certs/key.pem
+	encode gzip
+	reverse_proxy {$APP_UPSTREAM:motoparc:3000}
+}

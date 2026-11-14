@@ -1,0 +1,9 @@
+node_modules
+.next
+.env
+.env.local
+backups
+certs
+public/sw.js
+public/swe-worker-*.js
+*.tsbuildinfo
