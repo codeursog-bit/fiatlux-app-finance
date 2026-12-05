@@ -9,6 +9,8 @@ export function fakeDb() {
     recette: new Map(),
     depense: new Map(),
     panne: new Map(),
+    paiementChauffeur: new Map(),
+    fondsMouvement: new Map(),
   };
   const changes: Array<{ seq: number; table: string; recordId: string; origin: string }> = [];
   let seq = 0;
@@ -39,6 +41,8 @@ export function fakeDb() {
     recette: delegate("recette"),
     depense: delegate("depense"),
     panne: delegate("panne"),
+    paiementChauffeur: delegate("paiementChauffeur"),
+    fondsMouvement: delegate("fondsMouvement"),
     change: {
       async create({ data }) {
         seq++;
@@ -52,4 +56,3 @@ export function fakeDb() {
   };
   return { tx, tables, changes };
 }
-
