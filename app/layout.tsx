@@ -1,30 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Sans, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "sonner";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-display",
-  display: "swap",
-});
+// Polices chargées par le navigateur (pas de téléchargement pendant le build). Hors ligne : polices système.
+const FONT_VARS = {
+  "--font-display": '"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif',
+  "--font-sans": '"DM Sans", ui-sans-serif, system-ui, sans-serif',
+  "--font-mono": '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+} as React.CSSProperties;
 
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-mono",
-  display: "swap",
-});
+const GOOGLE_FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap";
 
 export const viewport: Viewport = {
   themeColor: [
@@ -67,10 +55,13 @@ export default function RootLayout({
   return (
     <html
       lang="fr"
-      className={`${plusJakarta.variable} ${dmSans.variable} ${jetbrainsMono.variable}`}
+      style={FONT_VARS}
       suppressHydrationWarning
     >
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href={GOOGLE_FONTS_URL} />
         {/* Applique le thème choisi (ou celui de l'appareil) avant l'affichage : pas de flash */}
         <script
           dangerouslySetInnerHTML={{
