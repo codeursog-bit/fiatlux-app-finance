@@ -7,6 +7,8 @@ export const SYNC_TABLES: readonly SyncTableName[] = [
   "recettes",
   "depenses",
   "pannes",
+  "paiementsChauffeur",
+  "fondsMouvements",
 ];
 
 /** Champs métier de chaque table (hors id, createdAt, updatedAt, deletedAt, syncStatus). */
@@ -21,6 +23,31 @@ export const TABLE_FIELDS: Record<SyncTableName, readonly string[]> = {
     "prixVente",
     "photo",
     "notes",
+    "chassis",
+    "numeroMoteur",
+    "cylindree",
+    "couleur",
+    "anneeMiseEnCirculation",
+    "genre",
+    "carrosserie",
+    "sourceEnergie",
+    "puissanceAdmin",
+    "placesAssises",
+    "poidsVide",
+    "poidsChargeAutorise",
+    "chargeUtile",
+    "proprietaireNom",
+    "proprietaireProfession",
+    "proprietaireTelephone",
+    "proprietaireAdresse",
+    "immatProvisoire",
+    "precedenteImmat",
+    "recepisseDate",
+    "recepisseValiditeJusqu",
+    "factureNumero",
+    "factureDate",
+    "vendeur",
+    "modePaiementAchat",
   ],
   chauffeurs: ["nom", "telephone", "pieceIdentite", "versementJournalier", "actif"],
   affectations: ["chauffeurId", "motoId", "dateDebut", "dateFin"],
@@ -35,6 +62,16 @@ export const TABLE_FIELDS: Record<SyncTableName, readonly string[]> = {
     "coutReel",
     "statut",
   ],
+  paiementsChauffeur: [
+    "chauffeurId",
+    "mois",
+    "baseRecette",
+    "pourcentage",
+    "montant",
+    "datePaiement",
+    "note",
+  ],
+  fondsMouvements: ["chauffeurId", "type", "montant", "date", "note"],
 };
 
 export type Row = Record<string, unknown>;
@@ -54,6 +91,8 @@ export interface TxLike {
   recette: SyncDelegate;
   depense: SyncDelegate;
   panne: SyncDelegate;
+  paiementChauffeur: SyncDelegate;
+  fondsMouvement: SyncDelegate;
   change: {
     create(args: {
       data: { table: string; recordId: string; origin: string };
@@ -64,7 +103,7 @@ export interface TxLike {
       take: number;
     }): Promise<Array<{ seq: number; table: string; recordId: string; origin: string }>>;
   };
-  $executeRawUnsafe?: (query: string) => Promise<unknown>;
+  $queryRaw?: (query: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>;
 }
 
 export function delegateFor(tx: TxLike, table: SyncTableName): SyncDelegate {
@@ -81,6 +120,10 @@ export function delegateFor(tx: TxLike, table: SyncTableName): SyncDelegate {
       return tx.depense;
     case "pannes":
       return tx.panne;
+    case "paiementsChauffeur":
+      return tx.paiementChauffeur;
+    case "fondsMouvements":
+      return tx.fondsMouvement;
   }
 }
 

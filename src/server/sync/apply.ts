@@ -55,10 +55,8 @@ export async function applyChangesInTx(
   origin: string,
   now = new Date()
 ): Promise<{ results: ApplyResultItem[]; latestSeq: number }> {
-  if (tx.$executeRawUnsafe) {
-    // $executeRaw (et non $queryRaw) : pg_advisory_xact_lock renvoie un type « void »
-    // que Prisma ne sait pas lire dans un résultat de requête.
-    await tx.$executeRawUnsafe(`SELECT pg_advisory_xact_lock(${WRITE_LOCK_KEY})`);
+  if (tx.$queryRaw) {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(${WRITE_LOCK_KEY})`;
   }
 
   const results: ApplyResultItem[] = [];

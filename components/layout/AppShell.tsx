@@ -8,6 +8,7 @@ import {
   AlertTriangle,
   Banknote,
   Bike,
+  HandCoins,
   LayoutDashboard,
   Lock,
   Menu,
@@ -33,6 +34,7 @@ import {
 } from "@/components/ui/sheet";
 import { setSessionUnlockedFlag } from "@/src/lib/auth-client";
 import { useAppSettings } from "@/src/lib/hooks/useFleetData";
+import { usePendingVersements } from "@/src/lib/hooks/usePendingVersements";
 
 const NAV_ITEMS = [
   { href: "/", label: "Tableau de bord", shortLabel: "Accueil", icon: LayoutDashboard },
@@ -41,6 +43,7 @@ const NAV_ITEMS = [
   { href: "/recettes", label: "Recettes", shortLabel: "Recettes", icon: Banknote },
   { href: "/depenses", label: "Dépenses", shortLabel: "Dépenses", icon: Receipt },
   { href: "/pannes", label: "Pannes", shortLabel: "Pannes", icon: AlertTriangle },
+  { href: "/versements", label: "Versements à valider", shortLabel: "Versements", icon: HandCoins },
   { href: "/parametres", label: "Paramètres", shortLabel: "Réglages", icon: Settings },
 ];
 
@@ -58,6 +61,7 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/recettes")) return "Recettes";
   if (pathname.startsWith("/depenses")) return "Dépenses";
   if (pathname.startsWith("/pannes")) return "Pannes & maintenance";
+  if (pathname.startsWith("/versements")) return "Versements à valider";
   if (pathname.startsWith("/parametres")) return "Paramètres";
   return "FIAT LUX services";
 }
@@ -68,6 +72,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme } = useTheme();
   const [quickRecetteOpen, setQuickRecetteOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { pending } = usePendingVersements();
 
   const pageTitle = getPageTitle(pathname);
 
@@ -104,6 +109,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{item.label}</span>
+                {item.href === "/versements" && pending > 0 && (
+                  <span
+                    className="ml-auto inline-flex min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white"
+                    aria-label={`${pending} versement${pending > 1 ? "s" : ""} à valider`}
+                  >
+                    {pending}
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -238,12 +251,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               "flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer",
               pathname.startsWith("/chauffeurs") ||
                 pathname.startsWith("/depenses") ||
+                pathname.startsWith("/versements") ||
                 pathname.startsWith("/parametres")
                 ? "text-emerald-600 dark:text-emerald-400"
                 : "text-slate-500 dark:text-slate-400"
             )}
           >
-            <Menu className="h-5 w-5" aria-hidden="true" />
+            <span className="relative">
+              <Menu className="h-5 w-5" aria-hidden="true" />
+              {pending > 0 && (
+                <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-600" />
+              )}
+            </span>
             <span>Plus</span>
           </button>
         </div>
@@ -277,6 +296,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   >
                     <Icon className="h-5 w-5 shrink-0" />
                     <span>{item.label}</span>
+                {item.href === "/versements" && pending > 0 && (
+                  <span
+                    className="ml-auto inline-flex min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white"
+                    aria-label={`${pending} versement${pending > 1 ? "s" : ""} à valider`}
+                  >
+                    {pending}
+                  </span>
+                )}
                   </Link>
                 );
               })}

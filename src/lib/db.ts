@@ -6,6 +6,8 @@ import type {
   MetaEntry,
   Moto,
   OutboxEntry,
+  PaiementChauffeur,
+  FondsMouvement,
   Panne,
   QuarantineEntry,
   Recette,
@@ -18,6 +20,8 @@ export class MotoParcDB extends Dexie {
   recettes!: Table<Recette, string>;
   depenses!: Table<Depense, string>;
   pannes!: Table<Panne, string>;
+  paiementsChauffeur!: Table<PaiementChauffeur, string>;
+  fondsMouvements!: Table<FondsMouvement, string>;
   outbox!: Table<OutboxEntry, number>;
   quarantine!: Table<QuarantineEntry, number>;
   meta!: Table<MetaEntry, string>;
@@ -39,6 +43,12 @@ export class MotoParcDB extends Dexie {
     });
     this.version(2).stores({
       quarantine: "++id, table, recordId, createdAt",
+    });
+    this.version(3).stores({
+      paiementsChauffeur:
+        "&id, chauffeurId, mois, datePaiement, updatedAt, deletedAt, syncStatus",
+      fondsMouvements:
+        "&id, chauffeurId, type, date, updatedAt, deletedAt, syncStatus",
     });
   }
 }

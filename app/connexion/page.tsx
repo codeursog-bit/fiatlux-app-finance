@@ -37,7 +37,19 @@ export default function ConnexionPage() {
   const [hasExistingPin, setHasExistingPin] = useState(false);
 
   useEffect(() => {
+    const tel = new URLSearchParams(window.location.search).get("tel");
+    if (tel && /^[0-9+ ]{6,20}$/.test(tel)) setEmail(tel);
+  }, []);
+
+  useEffect(() => {
     let active = true;
+    if (navigator.onLine) {
+      fetch("/api/espace/me", { cache: "no-store" })
+        .then((r) => {
+          if (active && r.ok) router.replace("/espace");
+        })
+        .catch(() => undefined);
+    }
     void getClientAuthSnapshot().then((snap) => {
       if (!active) return;
       if (snap.unlocked) {
@@ -70,6 +82,35 @@ export default function ConnexionPage() {
   const handleServerLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setServerError(null);
+
+    // Une seule page de connexion : un numéro de téléphone = chauffeur, une adresse e-mail = administrateur
+    if (!email.includes("@")) {
+      if (!isOnline) {
+        setServerError("Connexion internet indisponible.");
+        return;
+      }
+      setLoading(true);
+      try {
+        const res = await fetch("/api/espace/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ identifiant: email, password }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) {
+          setServerError(data.error || "Identifiant ou mot de passe incorrect.");
+          return;
+        }
+        router.replace("/espace");
+      } catch {
+        setServerError("Serveur inaccessible pour le moment.");
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     if (!isOnline) {
       setServerError(
         "Connexion internet indisponible. Utilisez votre code PIN ou le mode local hors ligne."
@@ -179,15 +220,17 @@ export default function ConnexionPage() {
           {!showLocalSetup ? (
             <form onSubmit={handleServerLogin} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="login-email">Adresse e-mail administrateur</Label>
+                <Label htmlFor="login-email">E-mail ou numéro de téléphone</Label>
                 <Input
                   id="login-email"
-                  type="email"
-                  autoComplete="email"
+                  type="text"
+                  inputMode="email"
+                  autoComplete="username"
+                  autoCapitalize="none"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@motoparc.local"
+                  placeholder="E-mail (admin) ou 06 600 00 00 (chauffeur)"
                 />
               </div>
 

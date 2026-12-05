@@ -14,6 +14,9 @@ import {
 import { toast } from "sonner";
 import { AssignModal } from "@/components/motos/AssignModal";
 import { MotoFormSheet } from "@/components/motos/MotoFormSheet";
+import { MotoInfoCard } from "@/components/motos/MotoInfoCard";
+import { Pagination, usePagination } from "@/components/shared/Pagination";
+import { VersementsHistory } from "@/components/versements/VersementsHistory";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -117,6 +120,16 @@ function MotoDetailContent({ id }: { id: string }) {
     () => new Map(chauffeurs.map((c) => [c.id, c])),
     [chauffeurs]
   );
+
+  const motoById = useMemo(
+    () => (moto ? new Map([[moto.id, moto]]) : new Map()),
+    [moto]
+  );
+
+  // Pagination par 10 sur les onglets (les versements ont leur propre pagination)
+  const depensesPager = usePagination(motoDepenses);
+  const pannesPager = usePagination(motoPannes);
+  const affectationsPager = usePagination(motoAffectations);
 
   if (moto === undefined) {
     return (
@@ -313,6 +326,12 @@ function MotoDetailContent({ id }: { id: string }) {
         </div>
       </section>
 
+      <MotoInfoCard
+        moto={moto}
+        currency={currency}
+        onEdit={() => setEditOpen(true)}
+      />
+
       {/* 4 indicateurs clés + barre d'amortissement */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
@@ -390,47 +409,15 @@ function MotoDetailContent({ id }: { id: string }) {
         </TabsList>
 
         <TabsContent value="recettes">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
-            {motoRecettes.length === 0 ? (
-              <p className="p-6 text-sm text-slate-500 text-center">
-                Aucune recette enregistrée pour cette moto.
-              </p>
-            ) : (
-              motoRecettes.map((r) => {
-                const ecart = r.montantVerse - r.montantAttendu;
-                return (
-                  <div
-                    key={r.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
-                  >
-                    <div>
-                      <div className="font-medium">
-                        {formatDateFR(r.date)} ·{" "}
-                        {chauffeurById.get(r.chauffeurId)?.nom ?? "Chauffeur"}
-                      </div>
-                      {r.note && (
-                        <div className="text-xs text-slate-500">{r.note}</div>
-                      )}
-                    </div>
-                    <div className="text-right font-mono">
-                      <div className="font-semibold">
-                        {formatFCFA(r.montantVerse, currency)}
-                      </div>
-                      {ecart !== 0 && (
-                        <div
-                          className={`text-xs ${
-                            ecart < 0 ? "text-red-500" : "text-emerald-500"
-                          }`}
-                        >
-                          {ecart > 0 ? "+" : ""}
-                          {formatFCFA(ecart, currency)}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })
-            )}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pb-0">
+            <VersementsHistory
+              recettes={motoRecettes}
+              motoById={motoById}
+              chauffeurById={chauffeurById}
+              currency={currency}
+              weekStartsOn={settings.weekStartsOn}
+              showMoto={false}
+            />
           </div>
         </TabsContent>
 
@@ -441,7 +428,7 @@ function MotoDetailContent({ id }: { id: string }) {
                 Aucune dépense enregistrée pour cette moto.
               </p>
             ) : (
-              motoDepenses.map((d) => (
+              depensesPager.pageItems.map((d) => (
                 <div
                   key={d.id}
                   className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
@@ -461,6 +448,12 @@ function MotoDetailContent({ id }: { id: string }) {
                 </div>
               ))
             )}
+            <Pagination
+              page={depensesPager.page}
+              pageCount={depensesPager.pageCount}
+              total={depensesPager.total}
+              onPageChange={depensesPager.setPage}
+            />
           </div>
         </TabsContent>
 
@@ -471,7 +464,7 @@ function MotoDetailContent({ id }: { id: string }) {
                 Aucune panne déclarée pour cette moto.
               </p>
             ) : (
-              motoPannes.map((p) => {
+              pannesPager.pageItems.map((p) => {
                 const immob = computePanneImmobilisation(p, dailyExpected);
                 return (
                   <div
@@ -500,6 +493,12 @@ function MotoDetailContent({ id }: { id: string }) {
                 );
               })
             )}
+            <Pagination
+              page={pannesPager.page}
+              pageCount={pannesPager.pageCount}
+              total={pannesPager.total}
+              onPageChange={pannesPager.setPage}
+            />
           </div>
         </TabsContent>
 
@@ -510,7 +509,7 @@ function MotoDetailContent({ id }: { id: string }) {
                 Aucun historique d&apos;affectation.
               </p>
             ) : (
-              motoAffectations.map((a) => {
+              affectationsPager.pageItems.map((a) => {
                 const driver = chauffeurById.get(a.chauffeurId);
                 return (
                   <div
@@ -534,6 +533,12 @@ function MotoDetailContent({ id }: { id: string }) {
                 );
               })
             )}
+            <Pagination
+              page={affectationsPager.page}
+              pageCount={affectationsPager.pageCount}
+              total={affectationsPager.total}
+              onPageChange={affectationsPager.setPage}
+            />
           </div>
         </TabsContent>
       </Tabs>

@@ -27,8 +27,90 @@ import { useAppSettings } from "@/src/lib/hooks/useFleetData";
 import { compressImageFile } from "@/src/lib/image-compress";
 import { motosRepo } from "@/src/lib/repositories";
 import { syncNow } from "@/src/lib/sync";
-import { MOTO_STATUT_LABELS, type Moto, type MotoStatut } from "@/src/lib/types";
+import {
+  MOTO_EXTRA_DEFAULTS,
+  MOTO_STATUT_LABELS,
+  type Moto,
+  type MotoStatut,
+} from "@/src/lib/types";
 import { motoFormSchema } from "@/src/lib/validation";
+
+
+type ExtraKey = Exclude<keyof typeof MOTO_EXTRA_DEFAULTS, never>;
+interface ExtraFieldCfg {
+  key: ExtraKey;
+  label: string;
+  placeholder?: string;
+  kind?: "text" | "int" | "date";
+  mono?: boolean;
+}
+
+const EXTRA_SECTIONS: Array<{ title: string; fields: ExtraFieldCfg[] }> = [
+  {
+    title: "Fiche technique",
+    fields: [
+      { key: "chassis", label: "N° de châssis", placeholder: "MKZB3A1H2TJ037387", mono: true },
+      { key: "numeroMoteur", label: "N° de moteur", placeholder: "0H2ETJ573362", mono: true },
+      { key: "cylindree", label: "Moteur (cylindrée)", placeholder: "110 CC" },
+      { key: "couleur", label: "Couleur", placeholder: "Noire" },
+      { key: "anneeMiseEnCirculation", label: "Année de 1re mise en circulation", placeholder: "2026", kind: "int" },
+      { key: "genre", label: "Genre", placeholder: "Léger" },
+      { key: "carrosserie", label: "Carrosserie / type", placeholder: "Motocycles" },
+      { key: "sourceEnergie", label: "Source d'énergie", placeholder: "Essence" },
+      { key: "puissanceAdmin", label: "Puissance administrative", placeholder: "01 CV" },
+      { key: "placesAssises", label: "Places assises", placeholder: "2", kind: "int" },
+      { key: "poidsVide", label: "Poids à vide", placeholder: "kg" },
+      { key: "poidsChargeAutorise", label: "Poids autorisé en charge", placeholder: "kg" },
+      { key: "chargeUtile", label: "Charge utile", placeholder: "kg" },
+    ],
+  },
+  {
+    title: "Propriétaire et récépissé",
+    fields: [
+      { key: "proprietaireNom", label: "Nom du propriétaire" },
+      { key: "proprietaireProfession", label: "Profession" },
+      { key: "proprietaireTelephone", label: "Téléphone" },
+      { key: "proprietaireAdresse", label: "Adresse" },
+      { key: "immatProvisoire", label: "Immatriculation provisoire" },
+      { key: "precedenteImmat", label: "Précédente immatriculation" },
+      { key: "recepisseDate", label: "Récépissé fait le", kind: "date" },
+      { key: "recepisseValiditeJusqu", label: "Récépissé valable jusqu'au", kind: "date" },
+    ],
+  },
+  {
+    title: "Facture d'achat",
+    fields: [
+      { key: "factureNumero", label: "N° de facture", placeholder: "6E-SH-06-000103", mono: true },
+      { key: "factureDate", label: "Date de la facture", kind: "date" },
+      { key: "vendeur", label: "Vendeur", placeholder: "TVS Shop-PNR-2W/3W" },
+      { key: "modePaiementAchat", label: "Mode de paiement", placeholder: "Cash" },
+    ],
+  },
+];
+
+function initialExtras(moto: Moto | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const section of EXTRA_SECTIONS) {
+    for (const f of section.fields) {
+      const v = moto?.[f.key];
+      out[f.key] = v == null ? "" : String(v);
+    }
+  }
+  return out;
+}
+
+function extrasPayload(x: Record<string, string>) {
+  const out: Record<string, string | number | null> = {};
+  for (const section of EXTRA_SECTIONS) {
+    for (const f of section.fields) {
+      const raw = (x[f.key] ?? "").trim();
+      if (!raw) out[f.key] = null;
+      else if (f.kind === "int") out[f.key] = Number.parseInt(raw.replace(/\D/g, ""), 10);
+      else out[f.key] = raw;
+    }
+  }
+  return out;
+}
 
 function MotoFormBody({
   editingMoto,
@@ -60,6 +142,9 @@ function MotoFormBody({
     () => editingMoto?.photo ?? null
   );
   const [notes, setNotes] = useState(() => editingMoto?.notes ?? "");
+  const [extras, setExtras] = useState<Record<string, string>>(() =>
+    initialExtras(editingMoto)
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -95,6 +180,7 @@ function MotoFormBody({
       prixVente: statut === "vendue" ? prixVenteNum : null,
       photo,
       notes: notes.trim() || null,
+      ...extrasPayload(extras),
     });
 
     if (!parsed.success) {
@@ -239,6 +325,36 @@ function MotoFormBody({
         </div>
       )}
 
+      {EXTRA_SECTIONS.map((section, idx) => (
+        <details
+          key={section.title}
+          open={idx === 0 && Boolean(editingMoto)}
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 px-3 py-2"
+        >
+          <summary className="cursor-pointer select-none py-1.5 text-sm font-semibold">
+            {section.title}
+          </summary>
+          <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-3 pb-2">
+            {section.fields.map((f) => (
+              <div key={f.key} className="space-y-1.5">
+                <Label htmlFor={`moto-${f.key}`}>{f.label}</Label>
+                <Input
+                  id={`moto-${f.key}`}
+                  type={f.kind === "date" ? "date" : "text"}
+                  inputMode={f.kind === "int" ? "numeric" : undefined}
+                  value={extras[f.key] ?? ""}
+                  onChange={(e) =>
+                    setExtras((prev) => ({ ...prev, [f.key]: e.target.value }))
+                  }
+                  placeholder={f.placeholder}
+                  className={f.mono ? "font-mono uppercase" : undefined}
+                />
+              </div>
+            ))}
+          </div>
+        </details>
+      ))}
+
       <div className="space-y-1.5">
         <Label>Photo (optionnelle)</Label>
         {photo ? (
@@ -330,7 +446,7 @@ export function MotoFormSheet({
               {editingMoto ? `Modifier ${editingMoto.plaque}` : "Nouvelle moto"}
             </SheetTitle>
             <SheetDescription>
-              Renseignez les informations d&apos;achat et de suivi de la moto.
+              Informations de la moto : achat, fiche technique, propriétaire, facture.
             </SheetDescription>
           </SheetHeader>
 

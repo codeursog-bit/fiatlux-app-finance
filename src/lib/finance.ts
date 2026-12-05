@@ -2,6 +2,7 @@ import type {
   Affectation,
   Chauffeur,
   Depense,
+  FondsMouvement,
   Moto,
   Panne,
   Recette,
@@ -781,4 +782,123 @@ export function computeDashboardMetrics(
       motosFaibleRentabilite,
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Versements : périodes, paiement du chauffeur, fonds de fonctionnement
+// ---------------------------------------------------------------------------
+
+export type VersementPeriod = "week" | "month" | "year" | "all";
+
+export interface VersementRange {
+  start: string;
+  end: string;
+  label: string;
+}
+
+/** Plage de dates (incluses) de la période affichée autour de `anchor`. */
+export function versementRange(
+  period: Exclude<VersementPeriod, "all">,
+  anchor: string,
+  weekStartsOn: 0 | 1 = 1
+): VersementRange {
+  if (period === "week") {
+    const [y, m, d] = anchor.split("-").map(Number);
+    const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    const offset = (dow - weekStartsOn + 7) % 7;
+    const start = addDaysISO(anchor, -offset);
+    const end = addDaysISO(start, 6);
+    return {
+      start,
+      end,
+      label: `Du ${formatDateShortFR(start)} au ${formatDateShortFR(end)}`,
+    };
+  }
+  if (period === "month") {
+    const [y, m] = anchor.split("-").map(Number);
+    const start = `${anchor.slice(0, 7)}-01`;
+    const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    const label = new Intl.DateTimeFormat("fr-FR", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(Date.UTC(y, m - 1, 1)));
+    return { start, end, label: label.charAt(0).toUpperCase() + label.slice(1) };
+  }
+  const year = anchor.slice(0, 4);
+  return { start: `${year}-01-01`, end: `${year}-12-31`, label: `Année ${year}` };
+}
+
+/** Décale l'ancre d'une période (semaine, mois ou année). */
+export function shiftAnchor(
+  period: Exclude<VersementPeriod, "all">,
+  anchor: string,
+  delta: number
+): string {
+  if (period === "week") return addDaysISO(anchor, delta * 7);
+  const [y, m, d] = anchor.split("-").map(Number);
+  if (period === "month") {
+    const first = new Date(Date.UTC(y, m - 1 + delta, 1));
+    const lastDay = new Date(
+      Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)
+    ).getUTCDate();
+    return new Date(
+      Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(d, lastDay))
+    )
+      .toISOString()
+      .slice(0, 10);
+  }
+  return `${String(y + delta).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(
+    Math.min(d, 28)
+  ).padStart(2, "0")}`;
+}
+
+/** Total versé par un chauffeur sur un mois (AAAA-MM). */
+export function recetteDuMois(
+  chauffeurId: string,
+  mois: string,
+  recettes: Recette[]
+): number {
+  return recettes
+    .filter(
+      (r) => !r.deletedAt && r.chauffeurId === chauffeurId && r.date.startsWith(mois)
+    )
+    .reduce((sum, r) => sum + r.montantVerse, 0);
+}
+
+/**
+ * Affectation d'un chauffeur valable à une date donnée (pas seulement l'actuelle) :
+ * c'est ce qui garde l'historique juste après un changement de moto.
+ */
+export function getAffectationForChauffeurAt(
+  chauffeurId: string,
+  date: string,
+  affectations: Affectation[]
+): Affectation | undefined {
+  return affectations
+    .filter(
+      (a) =>
+        !a.deletedAt &&
+        a.chauffeurId === chauffeurId &&
+        a.dateDebut <= date &&
+        (a.dateFin === null || a.dateFin >= date)
+    )
+    .sort((x, y) => y.dateDebut.localeCompare(x.dateDebut))[0];
+}
+
+/** Solde du fonds de fonctionnement détenu par un chauffeur. */
+export function soldeFonds(
+  chauffeurId: string,
+  mouvements: FondsMouvement[]
+): { remis: number; achats: number; retours: number; solde: number } {
+  let remis = 0;
+  let achats = 0;
+  let retours = 0;
+  for (const f of mouvements) {
+    if (f.deletedAt || f.chauffeurId !== chauffeurId) continue;
+    if (f.type === "dotation") remis += f.montant;
+    else if (f.type === "achat") achats += f.montant;
+    else retours += f.montant;
+  }
+  return { remis, achats, retours, solde: remis - achats - retours };
 }

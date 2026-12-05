@@ -73,6 +73,10 @@ function getDexieTable(name: SyncTableName): Table<AnyEntity, string> {
       return db.depenses as unknown as Table<AnyEntity, string>;
     case "pannes":
       return db.pannes as unknown as Table<AnyEntity, string>;
+    case "paiementsChauffeur":
+      return db.paiementsChauffeur as unknown as Table<AnyEntity, string>;
+    case "fondsMouvements":
+      return db.fondsMouvements as unknown as Table<AnyEntity, string>;
   }
 }
 
@@ -84,6 +88,8 @@ export async function enqueueAllLocalRecordsForResync(): Promise<number> {
     "recettes",
     "depenses",
     "pannes",
+    "paiementsChauffeur",
+    "fondsMouvements",
   ];
   const now = new Date().toISOString();
   let total = 0;
@@ -97,6 +103,8 @@ export async function enqueueAllLocalRecordsForResync(): Promise<number> {
       db.recettes,
       db.depenses,
       db.pannes,
+      db.paiementsChauffeur,
+      db.fondsMouvements,
       db.outbox,
       db.quarantine,
     ],
@@ -288,6 +296,8 @@ export async function syncNow(options?: {
           db.recettes,
           db.depenses,
           db.pannes,
+          db.paiementsChauffeur,
+          db.fondsMouvements,
           db.outbox,
           db.quarantine,
         ],
@@ -360,6 +370,8 @@ export async function syncNow(options?: {
             db.recettes,
             db.depenses,
             db.pannes,
+            db.paiementsChauffeur,
+            db.fondsMouvements,
           ],
           async () => {
             for (const ch of data.changes) {

@@ -20,7 +20,9 @@ import {
   type AppSettings,
   type Chauffeur,
   type Depense,
+  type FondsMouvement,
   type Moto,
+  type PaiementChauffeur,
   type Panne,
   type Recette,
 } from "@/src/lib/types";
@@ -320,6 +322,9 @@ export interface FullBackupPayload {
   recettes: Recette[];
   depenses: Depense[];
   pannes: Panne[];
+  /** Absents des anciennes sauvegardes : dans ce cas ces tables ne sont pas touchées à la restauration. */
+  paiementsChauffeur?: PaiementChauffeur[];
+  fondsMouvements?: FondsMouvement[];
 }
 
 /** Charge une image du site en data URL (pour le PDF). Renvoie null si indisponible. */
@@ -340,16 +345,27 @@ async function loadImageDataUrl(url: string): Promise<string | null> {
 }
 
 export async function exportFullJsonBackup(label = "sauvegarde"): Promise<void> {
-  const [settings, motos, chauffeurs, affectations, recettes, depenses, pannes] =
-    await Promise.all([
-      getMeta<AppSettings>("appSettings", DEFAULT_APP_SETTINGS),
-      db.motos.toArray(),
-      db.chauffeurs.toArray(),
-      db.affectations.toArray(),
-      db.recettes.toArray(),
-      db.depenses.toArray(),
-      db.pannes.toArray(),
-    ]);
+  const [
+    settings,
+    motos,
+    chauffeurs,
+    affectations,
+    recettes,
+    depenses,
+    pannes,
+    paiementsChauffeur,
+    fondsMouvements,
+  ] = await Promise.all([
+    getMeta<AppSettings>("appSettings", DEFAULT_APP_SETTINGS),
+    db.motos.toArray(),
+    db.chauffeurs.toArray(),
+    db.affectations.toArray(),
+    db.recettes.toArray(),
+    db.depenses.toArray(),
+    db.pannes.toArray(),
+    db.paiementsChauffeur.toArray(),
+    db.fondsMouvements.toArray(),
+  ]);
 
   const payload: FullBackupPayload = {
     version: 1,
@@ -361,6 +377,8 @@ export async function exportFullJsonBackup(label = "sauvegarde"): Promise<void> 
     recettes,
     depenses,
     pannes,
+    paiementsChauffeur,
+    fondsMouvements,
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -400,7 +418,9 @@ type BackupTable =
   | "affectations"
   | "recettes"
   | "depenses"
-  | "pannes";
+  | "pannes"
+  | "paiementsChauffeur"
+  | "fondsMouvements";
 
 const BACKUP_TABLES: BackupTable[] = [
   "motos",
@@ -409,6 +429,8 @@ const BACKUP_TABLES: BackupTable[] = [
   "recettes",
   "depenses",
   "pannes",
+  "paiementsChauffeur",
+  "fondsMouvements",
 ];
 
 /**
@@ -431,9 +453,14 @@ export async function restoreFullBackup(
     recettes: [],
     depenses: [],
     pannes: [],
+    paiementsChauffeur: [],
+    fondsMouvements: [],
   };
 
+  const present = (t: BackupTable) => (backup[t] as unknown) !== undefined;
+
   for (const table of BACKUP_TABLES) {
+    if (!present(table)) continue;
     for (const raw of backup[table] as unknown as Array<Record<string, unknown>>) {
       const check = syncChangeEnvelopeSchema.safeParse({ table, record: raw });
       if (!check.success) {
@@ -465,6 +492,8 @@ export async function restoreFullBackup(
       db.recettes,
       db.depenses,
       db.pannes,
+      db.paiementsChauffeur,
+      db.fondsMouvements,
       db.outbox,
       db.quarantine,
       db.meta,
@@ -474,6 +503,7 @@ export async function restoreFullBackup(
       await db.quarantine.clear();
 
       for (const table of BACKUP_TABLES) {
+        if (!present(table)) continue;
         const tbl = db[table] as unknown as import("dexie").Table<
           Record<string, unknown> & { id: string; deletedAt: string | null },
           string

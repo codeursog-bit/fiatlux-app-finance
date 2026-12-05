@@ -3,6 +3,7 @@
 import { db, getMeta, setMeta } from "@/src/lib/db";
 import { linkedDepenseId } from "@/src/lib/repositories/pannes";
 import { addDaysISO, todayISO } from "@/src/lib/finance";
+import { MOTO_EXTRA_DEFAULTS } from "@/src/lib/types";
 import type {
   Affectation,
   Chauffeur,
@@ -67,6 +68,7 @@ export async function loadDemoData(): Promise<void> {
       prixVente: null,
       photo: null,
       notes: "Moto principale secteur Bacongo",
+      ...MOTO_EXTRA_DEFAULTS,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -83,6 +85,7 @@ export async function loadDemoData(): Promise<void> {
       prixVente: null,
       photo: null,
       notes: "Entretien vidange régulier tous les 2000 km",
+      ...MOTO_EXTRA_DEFAULTS,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -99,6 +102,7 @@ export async function loadDemoData(): Promise<void> {
       prixVente: null,
       photo: null,
       notes: "Immobilisée pour réfection boîte de vitesse",
+      ...MOTO_EXTRA_DEFAULTS,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -115,6 +119,7 @@ export async function loadDemoData(): Promise<void> {
       prixVente: null,
       photo: null,
       notes: null,
+      ...MOTO_EXTRA_DEFAULTS,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -131,6 +136,7 @@ export async function loadDemoData(): Promise<void> {
       prixVente: null,
       photo: null,
       notes: "Révision freins et kit chaîne",
+      ...MOTO_EXTRA_DEFAULTS,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -422,6 +428,8 @@ export async function loadDemoData(): Promise<void> {
       db.recettes,
       db.depenses,
       db.pannes,
+      db.paiementsChauffeur,
+      db.fondsMouvements,
       db.outbox,
       db.quarantine,
       db.meta,
@@ -434,6 +442,8 @@ export async function loadDemoData(): Promise<void> {
         db.recettes.clear(),
         db.depenses.clear(),
         db.pannes.clear(),
+        db.paiementsChauffeur.clear(),
+        db.fondsMouvements.clear(),
         db.outbox.clear(),
         db.quarantine.clear(),
       ]);
@@ -469,6 +479,8 @@ export async function clearAllBusinessData(): Promise<{ mode: "demo" | "real"; c
       db.recettes,
       db.depenses,
       db.pannes,
+      db.paiementsChauffeur,
+      db.fondsMouvements,
       db.outbox,
       db.quarantine,
       db.meta,
@@ -482,6 +494,8 @@ export async function clearAllBusinessData(): Promise<{ mode: "demo" | "real"; c
           db.recettes.clear(),
           db.depenses.clear(),
           db.pannes.clear(),
+          db.paiementsChauffeur.clear(),
+          db.fondsMouvements.clear(),
           db.outbox.clear(),
           db.quarantine.clear(),
         ]);
@@ -501,6 +515,8 @@ export async function clearAllBusinessData(): Promise<{ mode: "demo" | "real"; c
         ["recettes", db.recettes],
         ["depenses", db.depenses],
         ["pannes", db.pannes],
+        ["paiementsChauffeur", db.paiementsChauffeur],
+        ["fondsMouvements", db.fondsMouvements],
       ] as const;
       for (const [name, tbl] of tables) {
         const rows = await (tbl as unknown as import("dexie").Table<

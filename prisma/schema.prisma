@@ -27,6 +27,31 @@ model Moto {
   prixVente  Int?
   photo      String?
   notes      String?
+  chassis                 String?
+  numeroMoteur            String?
+  cylindree               String?
+  couleur                 String?
+  anneeMiseEnCirculation  Int?
+  genre                   String?
+  carrosserie             String?
+  sourceEnergie           String?
+  puissanceAdmin          String?
+  placesAssises           Int?
+  poidsVide               String?
+  poidsChargeAutorise     String?
+  chargeUtile             String?
+  proprietaireNom         String?
+  proprietaireProfession  String?
+  proprietaireTelephone   String?
+  proprietaireAdresse     String?
+  immatProvisoire         String?
+  precedenteImmat         String?
+  recepisseDate           String?
+  recepisseValiditeJusqu  String?
+  factureNumero           String?
+  factureDate             String?
+  vendeur                 String?
+  modePaiementAchat       String?
   createdAt  DateTime
   updatedAt  DateTime
   deletedAt  DateTime?
@@ -124,6 +149,76 @@ model Panne {
   @@index([motoId])
   @@index([statut])
   @@index([updatedAt])
+}
+
+model PaiementChauffeur {
+  id          String    @id
+  chauffeurId String
+  mois        String
+  baseRecette Int
+  pourcentage Int
+  montant     Int
+  datePaiement String
+  note        String?
+  createdAt   DateTime
+  updatedAt   DateTime
+  deletedAt   DateTime?
+  syncStatus  String    @default("synced")
+
+  @@index([chauffeurId])
+  @@index([mois])
+  @@index([updatedAt])
+}
+
+model FondsMouvement {
+  id          String    @id
+  chauffeurId String
+  type        String
+  montant     Int
+  date        String
+  note        String?
+  createdAt   DateTime
+  updatedAt   DateTime
+  deletedAt   DateTime?
+  syncStatus  String    @default("synced")
+
+  @@index([chauffeurId])
+  @@index([date])
+  @@index([updatedAt])
+}
+
+/// Compte de connexion d'un chauffeur. Table séparée de User : un chauffeur n'est JAMAIS un administrateur
+/// et ne passe par aucune route de synchronisation. Non synchronisée (reste sur le serveur).
+model ChauffeurAccount {
+  id                 String    @id @default(uuid())
+  chauffeurId        String    @unique
+  username           String    @unique
+  passwordHash       String
+  mustChangePassword Boolean   @default(true)
+  permissions        String    @default("[]")
+  active             Boolean   @default(true)
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+/// Versement déclaré par un chauffeur, en attente de validation par l'administrateur.
+/// Rien n'est comptabilisé tant que statut != "valide".
+model VersementDeclare {
+  id          String    @id @default(uuid())
+  chauffeurId String
+  montant     Int
+  date        String
+  declaredAt  DateTime  @default(now())
+  note        String?
+  statut      String    @default("en_attente")
+  montantRecu Int?
+  motif       String?
+  decidedAt   DateTime?
+  recetteId   String?
+
+  @@index([chauffeurId, declaredAt])
+  @@index([statut, declaredAt])
 }
 
 model Change {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Check, PlusCircle } from "lucide-react";
+import { AlertTriangle, Check, PlusCircle, Search } from "lucide-react";
 import { toast } from "sonner";
 import { SaveSuccessOverlay } from "@/components/shared/SaveSuccessOverlay";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import {
   formatCompactNumber,
   formatFCFA,
   getActiveAffectationForMoto,
+  getAffectationForChauffeurAt,
   todayISO,
 } from "@/src/lib/finance";
 import {
@@ -158,6 +159,11 @@ function QuickRecetteBody({
   const applyChauffeurSelection = (selectedId: string) => {
     setChauffeurId(selectedId);
     const driver = chauffeurs.find((c) => c.id === selectedId);
+    // Un chauffeur = une moto : on retrouve la moto qu'il conduisait à cette date
+    if (!editingRecette) {
+      const aff = getAffectationForChauffeurAt(selectedId, date, affectations);
+      if (aff && activeMotos.some((m) => m.id === aff.motoId)) setMotoId(aff.motoId);
+    }
     if (driver && !editingRecette) {
       setMontantAttenduStr(String(driver.versementJournalier));
       if (!montantVerseStr) setMontantVerseStr(String(driver.versementJournalier));
@@ -178,6 +184,31 @@ function QuickRecetteBody({
       active = false;
     };
   }, [motoId, date, editingRecette?.id]);
+
+  const [query, setQuery] = useState("");
+  const matches = useMemo(() => {
+    const norm = (v: string) =>
+      v
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[\s\-_.]/g, "");
+    const q = norm(query);
+    if (q.length < 2) return [];
+    const rows = activeMotos.map((m) => {
+      const aff = getActiveAffectationForMoto(m.id, affectations);
+      const driver = aff ? chauffeurs.find((c) => c.id === aff.chauffeurId) : undefined;
+      return { moto: m, driver };
+    });
+    return rows
+      .filter(
+        ({ moto, driver }) =>
+          norm(moto.plaque).includes(q) ||
+          norm(`${moto.marque}${moto.modele}`).includes(q) ||
+          (driver ? norm(driver.nom).includes(q) : false)
+      )
+      .slice(0, 6);
+  }, [query, activeMotos, affectations, chauffeurs]);
 
   const duplicateWarning = Boolean(motoId && date && duplicatePair === `${motoId}:${date}`);
   const montantVerseNum = parseInt(montantVerseStr.replace(/\D/g, "") || "0", 10);
@@ -275,6 +306,47 @@ function QuickRecetteBody({
 
   return (
     <div className="mt-4 space-y-4">
+      {!editingRecette && (
+        <div className="space-y-1.5">
+          <Label htmlFor="recette-search">Rechercher (chauffeur, moto ou immatriculation)</Label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input
+              id="recette-search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Ex. Mbemba, 295 PA 6, TVS"
+              className="pl-9"
+              autoComplete="off"
+            />
+          </div>
+          {query.trim().length >= 2 && (
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+              {matches.length === 0 ? (
+                <p className="px-3 py-2 text-xs text-slate-500">Aucun résultat.</p>
+              ) : (
+                matches.map(({ moto, driver }) => (
+                  <button
+                    key={moto.id}
+                    type="button"
+                    className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
+                    onClick={() => {
+                      applyMotoSelection(moto.id);
+                      setQuery("");
+                    }}
+                  >
+                    <span className="font-medium">{driver?.nom ?? "Sans chauffeur"}</span>
+                    <span className="font-mono text-xs text-slate-500">
+                      {moto.plaque} · {moto.marque} {moto.modele}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="space-y-1.5">
         <Label htmlFor="recette-moto">Moto</Label>
         <Select value={motoId} onValueChange={applyMotoSelection}>

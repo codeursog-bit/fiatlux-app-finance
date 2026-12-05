@@ -19,23 +19,42 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const settings = useAppSettings();
   const [snapshot, setSnapshot] = useState<ClientAuthSnapshot | null>(null);
 
-  const isAuthRoute = pathname === "/connexion";
+  // L'espace chauffeur a sa propre connexion : jamais de profil local, de PIN ni de synchro de la base complète
+  const isEspace = (pathname ?? "").startsWith("/espace");
+  const isAuthRoute = pathname === "/connexion" || isEspace;
+
+  // Pas de profil administrateur sur cet appareil : un chauffeur déjà connecté va à son espace,
+  // tout le monde d'autre passe par la page de connexion unique.
+  const routeUnauthenticated = useCallback(async () => {
+    if (typeof navigator !== "undefined" && navigator.onLine) {
+      try {
+        const res = await fetch("/api/espace/me", { cache: "no-store" });
+        if (res.ok) {
+          router.replace("/espace");
+          return;
+        }
+      } catch {
+        // réseau indisponible : retour à la connexion
+      }
+    }
+    router.replace("/connexion");
+  }, [router]);
 
   const refreshSnapshot = useCallback(async () => {
     const snap = await getClientAuthSnapshot();
     setSnapshot(snap);
-    if (!snap.profile && pathname !== "/connexion") {
-      router.replace("/connexion");
+    if (!snap.profile && pathname !== "/connexion" && !isEspace) {
+      void routeUnauthenticated();
     }
-  }, [pathname, router]);
+  }, [pathname, router, isEspace, routeUnauthenticated]);
 
   useEffect(() => {
     let active = true;
     void getClientAuthSnapshot().then((snap) => {
       if (!active) return;
       setSnapshot(snap);
-      if (!snap.profile && pathname !== "/connexion") {
-        router.replace("/connexion");
+      if (!snap.profile && pathname !== "/connexion" && !isEspace) {
+        void routeUnauthenticated();
       }
     });
     const handler = () => void refreshSnapshot();
@@ -44,7 +63,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       active = false;
       window.removeEventListener("motoparc-auth-changed", handler);
     };
-  }, [pathname, router, refreshSnapshot]);
+  }, [pathname, router, refreshSnapshot, isEspace, routeUnauthenticated]);
 
   // Démarrage du moteur de synchro et surveillance d'inactivité quand déverrouillé
   useEffect(() => {

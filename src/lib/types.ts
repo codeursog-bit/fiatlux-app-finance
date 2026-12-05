@@ -4,7 +4,9 @@ export type SyncTableName =
   | "affectations"
   | "recettes"
   | "depenses"
-  | "pannes";
+  | "pannes"
+  | "paiementsChauffeur"
+  | "fondsMouvements";
 
 export type SyncStatus = "pending" | "synced";
 
@@ -39,6 +41,85 @@ export interface Moto extends BaseEntity {
   prixVente: number | null;
   photo: string | null;
   notes: string | null;
+  // --- Fiche technique (récépissé / carte grise) ---
+  chassis: string | null;
+  numeroMoteur: string | null;
+  cylindree: string | null;
+  couleur: string | null;
+  anneeMiseEnCirculation: number | null;
+  genre: string | null;
+  carrosserie: string | null;
+  sourceEnergie: string | null;
+  puissanceAdmin: string | null;
+  placesAssises: number | null;
+  poidsVide: string | null;
+  poidsChargeAutorise: string | null;
+  chargeUtile: string | null;
+  // --- Propriétaire et récépissé ---
+  proprietaireNom: string | null;
+  proprietaireProfession: string | null;
+  proprietaireTelephone: string | null;
+  proprietaireAdresse: string | null;
+  immatProvisoire: string | null;
+  precedenteImmat: string | null;
+  recepisseDate: string | null;
+  recepisseValiditeJusqu: string | null;
+  // --- Facture d'achat ---
+  factureNumero: string | null;
+  factureDate: string | null;
+  vendeur: string | null;
+  modePaiementAchat: string | null;
+}
+
+/** Champs optionnels de la fiche moto (tous null par défaut). */
+export const MOTO_EXTRA_DEFAULTS = {
+  chassis: null,
+  numeroMoteur: null,
+  cylindree: null,
+  couleur: null,
+  anneeMiseEnCirculation: null,
+  genre: null,
+  carrosserie: null,
+  sourceEnergie: null,
+  puissanceAdmin: null,
+  placesAssises: null,
+  poidsVide: null,
+  poidsChargeAutorise: null,
+  chargeUtile: null,
+  proprietaireNom: null,
+  proprietaireProfession: null,
+  proprietaireTelephone: null,
+  proprietaireAdresse: null,
+  immatProvisoire: null,
+  precedenteImmat: null,
+  recepisseDate: null,
+  recepisseValiditeJusqu: null,
+  factureNumero: null,
+  factureDate: null,
+  vendeur: null,
+  modePaiementAchat: null,
+} as const;
+
+export type FondsMouvementType = "dotation" | "achat" | "retour";
+
+/** Paiement (part du chauffeur) calculé sur la recette d'un mois. Les chiffres sont figés à l'enregistrement. */
+export interface PaiementChauffeur extends BaseEntity {
+  chauffeurId: string;
+  mois: string; // AAAA-MM
+  baseRecette: number;
+  pourcentage: number;
+  montant: number;
+  datePaiement: string;
+  note: string | null;
+}
+
+/** Mouvement du fonds de fonctionnement remis à un chauffeur (ex. 20 000 pour acheter les commandes). */
+export interface FondsMouvement extends BaseEntity {
+  chauffeurId: string;
+  type: FondsMouvementType;
+  montant: number;
+  date: string;
+  note: string | null;
 }
 
 export interface Chauffeur extends BaseEntity {
@@ -90,7 +171,9 @@ export type AnyEntity =
   | Affectation
   | Recette
   | Depense
-  | Panne;
+  | Panne
+  | PaiementChauffeur
+  | FondsMouvement;
 
 export type OutboxOperation = "create" | "update" | "delete";
 
@@ -151,6 +234,12 @@ export const DEPENSE_CATEGORIE_LABELS: Record<DepenseCategorie, string> = {
   autre: "Autre",
 };
 
+export const FONDS_TYPE_LABELS: Record<FondsMouvementType, string> = {
+  dotation: "Remise de fonds",
+  achat: "Achat effectué",
+  retour: "Retour de fonds",
+};
+
 export const PANNE_STATUT_LABELS: Record<PanneStatut, string> = {
   ouverte: "Ouverte",
   en_reparation: "En réparation",
@@ -163,4 +252,6 @@ export type SyncChangeEnvelope =
   | { table: "affectations"; record: Affectation }
   | { table: "recettes"; record: Recette }
   | { table: "depenses"; record: Depense }
-  | { table: "pannes"; record: Panne };
+  | { table: "pannes"; record: Panne }
+  | { table: "paiementsChauffeur"; record: PaiementChauffeur }
+  | { table: "fondsMouvements"; record: FondsMouvement };

@@ -135,3 +135,36 @@ export function useAppSettings(): AppSettings {
     ? { ...settings, businessName: DEFAULT_APP_SETTINGS.businessName }
     : settings;
 }
+
+export function usePaiements() {
+  return useLiveQuery(
+    () =>
+      db.paiementsChauffeur
+        .filter((p) => !p.deletedAt)
+        .toArray()
+        .then((items) =>
+          items.sort(
+            (a, b) =>
+              b.datePaiement.localeCompare(a.datePaiement) ||
+              b.createdAt.localeCompare(a.createdAt)
+          )
+        ),
+    []
+  );
+}
+
+export function useFondsMouvements() {
+  return useLiveQuery(
+    () =>
+      db.fondsMouvements
+        .filter((f) => !f.deletedAt)
+        .toArray()
+        .then((items) =>
+          items.sort(
+            (a, b) =>
+              b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)
+          )
+        ),
+    []
+  );
+}

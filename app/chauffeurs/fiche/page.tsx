@@ -12,6 +12,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AccesChauffeurCard } from "@/components/chauffeurs/AccesChauffeurCard";
+import { FondsCard } from "@/components/chauffeurs/FondsCard";
+import { PaiementChauffeurCard } from "@/components/chauffeurs/PaiementChauffeurCard";
+import { VersementsHistory } from "@/components/versements/VersementsHistory";
 import { ChauffeurFormSheet } from "@/components/chauffeurs/ChauffeurFormSheet";
 import { AssignModal } from "@/components/motos/AssignModal";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -28,6 +32,8 @@ import {
   useAffectations,
   useAppSettings,
   useChauffeur,
+  useFondsMouvements,
+  usePaiements,
   useMotos,
   useRecettes,
 } from "@/src/lib/hooks/useFleetData";
@@ -42,6 +48,8 @@ function ChauffeurDetailContent({ id }: { id: string }) {
   const motos = useMotos() ?? EMPTY_LIST;
   const affectations = useAffectations() ?? EMPTY_LIST;
   const recettes = useRecettes() ?? EMPTY_LIST;
+  const paiements = usePaiements() ?? EMPTY_LIST;
+  const fonds = useFondsMouvements() ?? EMPTY_LIST;
 
   const [editOpen, setEditOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
@@ -299,54 +307,28 @@ function ChauffeurDetailContent({ id }: { id: string }) {
               Historique des versements ({driverRecettes.length})
             </h3>
           </div>
-          {driverRecettes.length === 0 ? (
-            <p className="p-6 text-sm text-slate-500 text-center">
-              Aucun versement enregistré pour ce chauffeur.
-            </p>
-          ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-96 overflow-y-auto">
-              {driverRecettes.map((r) => {
-                const ecart = r.montantVerse - r.montantAttendu;
-                const moto = motoById.get(r.motoId);
-                return (
-                  <div
-                    key={r.id}
-                    className="flex items-center justify-between gap-3 px-5 py-3 text-sm"
-                  >
-                    <div>
-                      <div className="font-medium">
-                        {formatDateFR(r.date)} ·{" "}
-                        <span className="font-mono text-xs text-slate-500">
-                          {moto?.plaque ?? "Moto"}
-                        </span>
-                      </div>
-                      {r.note && (
-                        <div className="text-xs text-slate-500">{r.note}</div>
-                      )}
-                    </div>
-                    <div className="text-right font-mono">
-                      <div className="font-semibold">
-                        {formatFCFA(r.montantVerse, currency)}
-                      </div>
-                      <div
-                        className={`text-xs ${
-                          ecart < 0
-                            ? "text-red-500"
-                            : ecart > 0
-                            ? "text-emerald-500"
-                            : "text-slate-400"
-                        }`}
-                      >
-                        Attendu : {formatFCFA(r.montantAttendu, currency)}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <VersementsHistory
+            recettes={driverRecettes}
+            motoById={motoById}
+            chauffeurById={new Map([[chauffeur.id, chauffeur]])}
+            currency={currency}
+            weekStartsOn={settings.weekStartsOn}
+            showChauffeur={false}
+          />
         </section>
       </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <PaiementChauffeurCard
+          chauffeur={chauffeur}
+          recettes={recettes}
+          paiements={paiements}
+          currency={currency}
+        />
+        <FondsCard chauffeur={chauffeur} mouvements={fonds} currency={currency} />
+      </div>
+
+      <AccesChauffeurCard chauffeur={chauffeur} />
 
       <ChauffeurFormSheet
         open={editOpen}

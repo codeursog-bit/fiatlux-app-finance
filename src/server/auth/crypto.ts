@@ -5,7 +5,7 @@ const globalForSecret = globalThis as unknown as {
   __loginAttempts?: Map<string, { count: number; lockedUntil: number }>;
 };
 
-function getAuthSecret(): string {
+export function getAuthSecret(): string {
   const configured = process.env.AUTH_SECRET?.trim();
   if (configured && configured.length >= 16) {
     return configured;
@@ -17,6 +17,11 @@ function getAuthSecret(): string {
     globalForSecret.__motoparcEphemeralSecret = randomBytes(32).toString("hex");
   }
   return globalForSecret.__motoparcEphemeralSecret;
+}
+
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  return `${salt}:${scryptSync(password, salt, 64).toString("hex")}`;
 }
 
 export function verifyPassword(password: string, storedHash: string): boolean {
